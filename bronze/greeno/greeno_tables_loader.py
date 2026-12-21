@@ -223,7 +223,28 @@ def main():
     logger.info(f"TERMINÉ — {total:,} lignes au total")
     logger.info("=" * 50)
 
+    charger_kora()
     declencher_pipeline_github()
+
+
+def charger_kora():
+    """Copie aussi harmdb (KORA) : même instance Cloud SQL que GREENO, donc
+    même adresse IP Railway autorisée. Variables Railway : KORA_DB_NAME,
+    KORA_DB_USER, KORA_DB_PASSWORD (hôte et port repris de GREENO si
+    KORA_DB_HOST / KORA_DB_PORT sont absents). Sans KORA_DB_NAME, rien n'est
+    fait. Un échec KORA n'empêche pas le lancement du pipeline GitHub.
+    """
+    if not os.getenv("KORA_DB_NAME"):
+        logger.warning("KORA_DB_NAME absent : copie KORA non lancée")
+        return
+    try:
+        sys.path.append(os.path.join(os.path.dirname(__file__), '..', 'kora'))
+        import kora_tables_loader
+        kora_tables_loader.main()
+    except SystemExit:
+        logger.error("Copie KORA : aucune table copiée")
+    except Exception as e:
+        logger.error(f"Copie KORA en échec : {e}")
 
 
 def declencher_pipeline_github():

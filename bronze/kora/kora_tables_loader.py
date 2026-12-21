@@ -21,9 +21,13 @@
 #     copiées, et les tables techniques (sessions, jetons, migrations) sont
 #     exclues.
 #
-# CONNEXION : compte en lecture seule fourni par l'IT. Variables :
-#   KORA_DB_HOST, KORA_DB_PORT, KORA_DB_NAME, KORA_DB_USER, KORA_DB_PASSWORD,
-#   KORA_DB_SSLMODE (défaut : prefer), KORA_DB_SCHEMA (défaut : public),
+# CONNEXION : harmdb est sur la même instance Cloud SQL que GREENO (seul le
+#   nom de base change) ; le chargement tourne donc sur Railway, avec
+#   greeno_tables_loader.py (adresse IP autorisée). Compte en lecture seule
+#   fourni par l'IT. Variables :
+#   KORA_DB_NAME, KORA_DB_USER, KORA_DB_PASSWORD ; KORA_DB_HOST et
+#   KORA_DB_PORT (défaut : ceux de GREENO), KORA_DB_SSLMODE (défaut : require),
+#   KORA_DB_SCHEMA (défaut : public),
 #   KORA_EXCLUDE (facultatif : tables à exclure en plus, séparées par des
 #   virgules).
 #
@@ -78,17 +82,20 @@ SCHEMA = os.getenv("KORA_DB_SCHEMA") or "public"
 
 
 def get_kora_conn():
-    missing = [v for v in ("KORA_DB_HOST", "KORA_DB_NAME", "KORA_DB_USER", "KORA_DB_PASSWORD")
-               if not os.getenv(v)]
+    host = os.getenv("KORA_DB_HOST") or os.getenv("GREENO_DB_HOST")
+    port = os.getenv("KORA_DB_PORT") or os.getenv("GREENO_DB_PORT") or 5432
+    missing = [v for v in ("KORA_DB_NAME", "KORA_DB_USER", "KORA_DB_PASSWORD") if not os.getenv(v)]
+    if not host:
+        missing.append("KORA_DB_HOST (ou GREENO_DB_HOST)")
     if missing:
         raise ValueError(f"Variables manquantes : {missing}")
     conn = psycopg2.connect(
-        host=os.getenv("KORA_DB_HOST"),
-        port=int(os.getenv("KORA_DB_PORT") or 5432),
+        host=host,
+        port=int(port),
         dbname=os.getenv("KORA_DB_NAME"),
         user=os.getenv("KORA_DB_USER"),
         password=os.getenv("KORA_DB_PASSWORD"),
-        sslmode=os.getenv("KORA_DB_SSLMODE") or "prefer",
+        sslmode=os.getenv("KORA_DB_SSLMODE") or "require",
         connect_timeout=30,
         application_name="delta_kora_loader",
     )

@@ -107,20 +107,6 @@ jobs:
       - name: Silver - Chargement locations (Google Sheets)
         run: python locations_upsert_etl.py
 
-      # KORA (CRM interne, base harmdb) : copie des tables dans silver.kora_*.
-      # Compte en lecture seule fourni par l'IT. Un échec ne bloque pas la
-      # suite du pipeline : les tables gardent les données de la veille.
-      - name: Silver - Copie des tables KORA (harmdb)
-        continue-on-error: true
-        env:
-          KORA_DB_HOST: ${{ secrets.KORA_DB_HOST }}
-          KORA_DB_PORT: ${{ secrets.KORA_DB_PORT }}
-          KORA_DB_NAME: ${{ secrets.KORA_DB_NAME }}
-          KORA_DB_USER: ${{ secrets.KORA_DB_USER }}
-          KORA_DB_PASSWORD: ${{ secrets.KORA_DB_PASSWORD }}
-          KORA_DB_SSLMODE: ${{ secrets.KORA_DB_SSLMODE }}
-        run: python bronze/kora/kora_tables_loader.py
-
       - name: Gold - Rafraîchir le total payé SURGE
         env:
           PGHOST: ${{ secrets.DB_HOST }}
