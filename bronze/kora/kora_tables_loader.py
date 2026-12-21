@@ -248,10 +248,16 @@ def main(only=None):
     if errors:
         logger.error(f"Tables en échec : {', '.join(errors)}")
     logger.info("=" * 50)
-    # Échec du job seulement si rien n'a pu être copié
+    # Échec seulement si rien n'a pu être copié. On lève une exception plutôt
+    # que sys.exit : une tâche Airflow la verra comme un échec normal.
     if tables and len(errors) == len(tables):
-        sys.exit(1)
+        raise RuntimeError("KORA : aucune table copiée")
+    return {"tables": len(tables), "echecs": errors, "lignes": total}
 
 
 if __name__ == "__main__":
-    main(set(sys.argv[1:]) or None)
+    try:
+        main(set(sys.argv[1:]) or None)
+    except Exception as e:
+        logger.error(str(e))
+        sys.exit(1)

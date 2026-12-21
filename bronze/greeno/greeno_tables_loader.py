@@ -24,8 +24,6 @@ import os
 import sys
 import logging
 import time
-import json
-import urllib.request
 import psycopg2
 from psycopg2.extras import execute_values
 from dotenv import load_dotenv
@@ -223,60 +221,12 @@ def main():
     logger.info(f"TERMINÉ — {total:,} lignes au total")
     logger.info("=" * 50)
 
-    charger_kora()
-    declencher_pipeline_github()
-
-
-def charger_kora():
-    """Copie aussi harmdb (KORA) : même instance Cloud SQL que GREENO, donc
-    même adresse IP Railway autorisée. Variables Railway : KORA_DB_NAME,
-    KORA_DB_USER, KORA_DB_PASSWORD (hôte et port repris de GREENO si
-    KORA_DB_HOST / KORA_DB_PORT sont absents). Sans KORA_DB_NAME, rien n'est
-    fait. Un échec KORA n'empêche pas le lancement du pipeline GitHub.
-    """
-    if not os.getenv("KORA_DB_NAME"):
-        logger.warning("KORA_DB_NAME absent : copie KORA non lancée")
-        return
-    try:
-        sys.path.append(os.path.join(os.path.dirname(__file__), '..', 'kora'))
-        import kora_tables_loader
-        kora_tables_loader.main()
-    except SystemExit:
-        logger.error("Copie KORA : aucune table copiée")
-    except Exception as e:
-        logger.error(f"Copie KORA en échec : {e}")
-
-
-def declencher_pipeline_github():
-    """Lance le pipeline GitHub Actions (UPYA, SURGE, gold) juste après GREENO.
-
-    Les déclenchements planifiés de GitHub partent parfois avec plusieurs heures
-    de retard ; Railway lance donc lui-même la suite. Variable Railway requise :
-    GITHUB_PIPELINE_TOKEN (jeton fin, dépôt pipeline-etl-data-lakehouse,
-    permission Actions : lecture et écriture). Sans jeton, rien n'est lancé.
-    """
-    token = os.getenv("GITHUB_PIPELINE_TOKEN")
-    if not token:
-        logger.warning("GITHUB_PIPELINE_TOKEN absent : pipeline GitHub non déclenché")
-        return
-    url = ("https://api.github.com/repos/Tanguy-YAO/pipeline-etl-data-lakehouse"
-           "/actions/workflows/daily_pipeline.yml/dispatches")
-    req = urllib.request.Request(
-        url,
-        data=json.dumps({"ref": "master"}).encode(),
-        method="POST",
-        headers={
-            "Authorization": f"Bearer {token}",
-            "Accept": "application/vnd.github+json",
-            "X-GitHub-Api-Version": "2022-11-28",
-        },
-    )
-    try:
-        with urllib.request.urlopen(req, timeout=30) as r:
-            logger.info(f"Pipeline GitHub déclenché (HTTP {r.status})")
-    except Exception as e:
-        logger.error(f"Échec du déclenchement du pipeline GitHub : {e}")
+    return total
 
 
 if __name__ == "__main__":
-    main()
+    # Railway lance ce fichier : on passe par l'orchestrateur, qui enchaîne
+    # GREENO, KORA puis le pipeline GitHub. main() seul ne fait que GREENO
+    # (c'est ce qu'appellera la tâche Airflow).
+    from orchestration.railway_ingestion import run
+    run()
