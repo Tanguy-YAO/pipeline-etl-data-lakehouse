@@ -107,6 +107,20 @@ jobs:
       - name: Silver - Chargement locations (Google Sheets)
         run: python locations_upsert_etl.py
 
+      # KORA (CRM interne, base harmdb) : copie des tables dans silver.kora_*.
+      # Compte en lecture seule fourni par l'IT. Un échec ne bloque pas la
+      # suite du pipeline : les tables gardent les données de la veille.
+      - name: Silver - Copie des tables KORA (harmdb)
+        continue-on-error: true
+        env:
+          KORA_DB_HOST: ${{ secrets.KORA_DB_HOST }}
+          KORA_DB_PORT: ${{ secrets.KORA_DB_PORT }}
+          KORA_DB_NAME: ${{ secrets.KORA_DB_NAME }}
+          KORA_DB_USER: ${{ secrets.KORA_DB_USER }}
+          KORA_DB_PASSWORD: ${{ secrets.KORA_DB_PASSWORD }}
+          KORA_DB_SSLMODE: ${{ secrets.KORA_DB_SSLMODE }}
+        run: python bronze/kora/kora_tables_loader.py
+
       - name: Gold - Rafraîchir le total payé SURGE
         env:
           PGHOST: ${{ secrets.DB_HOST }}
@@ -134,6 +148,8 @@ jobs:
           conn = get_db_connection()
           conn.autocommit = True
           cur = conn.cursor()
+          cur.execute('SELECT recouvrement.rafraichir_sources();')
+          print('recouvrement.contrats_sources :', cur.fetchone()[0], 'contrats')
           cur.execute('SELECT recouvrement.rafraichir();')
           cur.execute('SELECT COUNT(*), MAX(rafraichi_le) FROM recouvrement.contrats;')
           nb, quand = cur.fetchone()
@@ -160,6 +176,26 @@ jobs:
           conn.autocommit = True
           cur = conn.cursor()
           cur.execute('SELECT bi.photographier_du_jour();')
+          print(cur.fetchone()[0], f'({time.time() - debut:.1f}s)')
+          cur.close(); conn.close()
+          "
+
+      # Commissions Crédit & Recouvrement (schéma commissions) : mois en
+      # cours, et mois précédent jusqu'au 5. Placé après la photo du jour.
+      - name: Commissions - Calcul des KPI
+        continue-on-error: true
+        run: |
+          python -c "
+          import sys, time
+          sys.path.append('.')
+          from dotenv import load_dotenv
+          from database.db_client import get_db_connection
+          load_dotenv()
+          debut = time.time()
+          conn = get_db_connection()
+          conn.autocommit = True
+          cur = conn.cursor()
+          cur.execute('SELECT commissions.calculer_auto();')
           print(cur.fetchone()[0], f'({time.time() - debut:.1f}s)')
           cur.close(); conn.close()
           "

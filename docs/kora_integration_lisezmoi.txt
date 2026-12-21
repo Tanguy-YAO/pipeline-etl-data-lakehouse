@@ -1,0 +1,28 @@
+Intégration de KORA (harmdb) dans DELTA, 21/12/2026
+
+Fichiers (chemins du dépôt pipeline-etl-data-lakehouse) :
+  bronze/kora/kora_tables_loader.py      copie des tables harmdb vers silver.kora_<table>
+  gold/kora_views.sql                    vues gold.kora_contrats et gold.kora_cds2_mensuel
+  gold/commissions_automatisation.sql    schéma commissions (script du 18/12)
+  gold/commissions_kora_cds2.sql         CDS2 des commissions calculé depuis KORA
+  .github/workflows/daily_pipeline.yml   2 étapes ajoutées (copie KORA, calcul des commissions)
+  .gitignore                             correction : config/ n'était pas ignoré (ligne collée)
+  workflow_gitignore.patch               les mêmes changements de daily_pipeline.yml et .gitignore, en patch
+
+Ordre :
+ 1. Dans le .env local, ajouter KORA_DB_HOST, KORA_DB_PORT, KORA_DB_NAME, KORA_DB_USER,
+    KORA_DB_PASSWORD (compte lecture seule de l'IT), et KORA_DB_SSLMODE si besoin
+    (prefer par défaut ; require si harmdb l'exige).
+ 2. Premier chargement depuis le PC : python bronze/kora/kora_tables_loader.py
+ 3. pgAdmin, sur DELTA : gold/kora_views.sql, puis gold/commissions_automatisation.sql
+    (s'il n'a pas encore été exécuté), puis gold/commissions_kora_cds2.sql.
+ 4. GitHub > Settings > Secrets and variables > Actions : créer les secrets KORA_DB_HOST,
+    KORA_DB_PORT, KORA_DB_NAME, KORA_DB_USER, KORA_DB_PASSWORD, KORA_DB_SSLMODE.
+ 5. Committer en nommant les fichiers (jamais git add .) :
+    git add bronze/kora/kora_tables_loader.py gold/kora_views.sql gold/commissions_automatisation.sql gold/commissions_kora_cds2.sql .github/workflows/daily_pipeline.yml .gitignore
+    git status   (vérifier qu'aucun fichier de config/ ni .env n'apparaît)
+    git commit -m "KORA : copie harmdb vers silver, vues gold, CDS2 des commissions"
+    git push
+ 6. Lancer le workflow à la main et lire l'étape « Silver - Copie des tables KORA ».
+    Si la connexion est refusée depuis GitHub (harmdb filtrée par adresse IP), faire tourner
+    le loader sur Railway (IP statique), comme le loader GREENO.
