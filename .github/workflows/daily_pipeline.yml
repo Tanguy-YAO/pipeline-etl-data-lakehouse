@@ -143,6 +143,27 @@ jobs:
           print(f'recouvrement.contrats rafraichie : {nb} contrats, photo du {quand}, {time.time() - debut:.1f}s')
           "
 
+      # Archive la photo du jour du fichier quotidien AAJ dans
+      # recouvrement.neotci_fichier_quotidien_hist. Placé juste après le
+      # rafraîchissement de recouvrement.contrats, dont le fichier dépend.
+      # Idempotent : une seule photo par date, relance sans effet.
+      - name: Recouvrement - Archivage du fichier AAJ
+        run: |
+          python -c "
+          import sys, time
+          sys.path.append('.')
+          from dotenv import load_dotenv
+          from database.db_client import get_db_connection
+          load_dotenv()
+          debut = time.time()
+          conn = get_db_connection()
+          conn.autocommit = True
+          cur = conn.cursor()
+          cur.execute('SELECT recouvrement.archiver_fichier_aaj();')
+          print(cur.fetchone()[0], f'({time.time() - debut:.1f}s)')
+          cur.close(); conn.close()
+          "
+
       - name: Gold - Snapshot quotidien unified_contracts
         run: python gold/snapshot_daily_contracts.py
 

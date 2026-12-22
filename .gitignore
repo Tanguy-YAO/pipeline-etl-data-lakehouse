@@ -20,3 +20,6 @@ airflow.db
 airflow.cfg
 config/
 .env
+
+# Exports ZOLA bruts (volumineux, données clients) - jamais dans le dépôt public
+export_zola/
